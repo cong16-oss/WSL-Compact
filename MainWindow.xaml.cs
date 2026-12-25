@@ -228,11 +228,11 @@ public sealed partial class MainWindow : Window
         var content = new StackPanel { Spacing=14 };
         content.Children.Add(new TextBlock { Text=$"{d.Name}  ·  {Inventory.Format(d.Size)}", FontSize=17,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold });
         content.Children.Add(new TextBlock { Text=d.Disk, TextWrapping=TextWrapping.Wrap, FontSize=12, FontFamily=new FontFamily("Consolas") });
-        var trim = new CheckBox { Content=d.Running ? "Trim free blocks before stopping (fstrim)" : "Start, trim free blocks, then stop (fstrim)", IsChecked=d.Running };
+        var trim = new CheckBox { Content=d.Running ? "Trim free blocks before stopping (fstrim)" : "Start, trim free blocks, then stop (fstrim)", IsChecked=true };
         content.Children.Add(trim);
-        content.Children.Add(new TextBlock { Text="If fstrim is unavailable, compaction will proceed without trimming.", FontSize=12, TextWrapping=TextWrapping.Wrap });
+        content.Children.Add(new TextBlock { Text="Some space freed inside Linux can be reclaimed only after a trim. If fstrim is unavailable, compaction will proceed without trimming.", FontSize=12, TextWrapping=TextWrapping.Wrap });
         string warning = d.Running ? "Save your work. All processes in this distribution will stop. It will stay stopped even if you decline the administrator prompt.\n\n"
-            : "By default, this distribution stays stopped. Enabling trim starts it briefly and then stops all its processes.\n\n";
+            : "Trimming starts this distribution briefly and then stops all its processes. Clear the option above to keep it stopped.\n\n";
         content.Children.Add(new TextBlock { Text=warning + "Back up important data first. Windows may ask for administrator access. Keep your PC on and leave this distribution stopped until compaction finishes.", TextWrapping=TextWrapping.Wrap });
         if (!await Dialog("Compact this disk?",content,d.Running ? "Stop and compact" : "Compact disk")) return;
         working = true;

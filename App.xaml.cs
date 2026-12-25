@@ -10,14 +10,14 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         var command = Environment.GetCommandLineArgs().Skip(1).ToArray();
+        // Setup looks for this name and does not continue while the app or its elevated worker is running.
+        try { running = new Mutex(false, "WslCompact.Running"); }
+        catch (UnauthorizedAccessException) { } // Another instance with higher privileges already holds it.
         if (command.Length > 0 && command[0] == "--compact")
         {
             Environment.Exit(Task.Run(() => Compaction.Worker(command)).GetAwaiter().GetResult());
             return;
         }
-        // Setup checks this name so that it never replaces or removes the app while a disk is being compacted.
-        try { running = new Mutex(false, "WslCompact.Running"); }
-        catch (UnauthorizedAccessException) { } // Another instance with higher privileges already holds it.
         window = new MainWindow();
         window.Activate();
     }

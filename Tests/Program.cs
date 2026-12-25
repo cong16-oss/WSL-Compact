@@ -33,7 +33,7 @@ try
     Assert(local.BlockReason == null, "accept regular file");
     using (var fsutil = Process.Start("fsutil", ["sparse", "setflag", temp])) fsutil.WaitForExit();
     Assert((File.GetAttributes(temp) & FileAttributes.SparseFile) != 0, "test file is sparse");
-    Assert(local.BlockReason?.Contains("--set-sparse false") == true, "reject sparse file");
+    Assert(local.BlockReason?.Contains("wsl --terminate Demo, wait about a minute, then run: wsl --manage Demo --set-sparse false") == true, "reject sparse file");
     DenyWrite(temp);
     Assert(await Compaction.WaitForRelease(temp, TimeSpan.Zero, Console.WriteLine), "access denied is not a lock");
 }

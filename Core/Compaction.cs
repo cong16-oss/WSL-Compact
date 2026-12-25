@@ -16,25 +16,37 @@ internal static class Compaction
         bool missing = false;
         if (disk.Running || trim)
         {
-            if (trim)
+            bool wasStopped = !disk.Running;
+            try
             {
-                if (!disk.Running) status($"Starting {disk.Name} to trim free blocks…");
-                var tool = await Inventory.Linux(disk, 60, "/bin/sh", "-c", FindTrim);
-                if (tool == "missing")
+                if (trim)
                 {
-                    missing = true;
-                    status("Skipping trim because fstrim is unavailable.");
+                    if (!disk.Running) status($"Starting {disk.Name} to trim free blocks…");
+                    var tool = await Inventory.Linux(disk, 60, "/bin/sh", "-c", FindTrim);
+                    if (tool == "missing")
+                    {
+                        missing = true;
+                        status("Skipping trim because fstrim is unavailable.");
+                    }
+                    else
+                    {
+                        if (!TrimPaths.Contains(tool)) throw new IOException("Could not verify the fstrim path.");
+                        status($"Trimming free blocks ({tool})…");
+                        await Inventory.Linux(disk, 600, tool, "/");
+                        status("Trim complete");
+                    }
                 }
-                else
-                {
-                    if (!TrimPaths.Contains(tool)) throw new IOException("Could not verify the fstrim path.");
-                    status($"Trimming free blocks ({tool})…");
-                    await Inventory.Linux(disk, 600, tool, "/");
-                    status("Trim complete");
-                }
+                status("Syncing the file system…");
+                await Inventory.Linux(disk, 120, "sync");
             }
-            status("Syncing the file system…");
-            await Inventory.Linux(disk, 120, "sync");
+            catch when (wasStopped)
+            {
+                // Only this operation started the distribution, so do not leave it running.
+                status($"Stopping {disk.Name}…");
+                try { await Inventory.Run(60, "--terminate", disk.Name); }
+                catch (Exception e) { status($"Could not stop {disk.Name} · {e.Message}"); }
+                throw;
+            }
             disk = await Inventory.Check(disk.Id, disk.Identity);
             if (disk.Running)
             {

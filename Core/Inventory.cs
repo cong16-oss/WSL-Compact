@@ -18,7 +18,7 @@ internal sealed record Distribution(Guid Id, string Name, int Version, string? D
            FileAttributes.Compressed | FileAttributes.Encrypted)) != 0
             ? "Read-only, linked, compressed and encrypted files are unsupported."
         : (File.GetAttributes(Disk!) & FileAttributes.SparseFile) != 0
-            ? $"Windows cannot compact sparse disks. To turn sparse mode off, run: wsl --manage {Name} --set-sparse false" : null;
+            ? $"Windows cannot compact sparse disks. To turn sparse mode off, run: wsl --terminate {Name}, wait about a minute, then run: wsl --manage {Name} --set-sparse false" : null;
 }
 
 internal static class Inventory
