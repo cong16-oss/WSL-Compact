@@ -46,3 +46,7 @@ To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php
 dotnet publish .\WslCompact.csproj -c Release -p:PublishSingleFile=false -o .\Release\app
 & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" .\Installer\WslCompact.iss
 ```
+
+## License
+
+WSL Compact is available under the [Apache License 2.0](LICENSE). The executables also include .NET, the Windows App SDK and other Microsoft components, which remain under [their own terms](Licenses/README.txt).
