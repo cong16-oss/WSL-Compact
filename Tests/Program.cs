@@ -1,5 +1,8 @@
 using WslCompact;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
 
 static void Assert(bool ok, string name)
@@ -21,6 +24,20 @@ Assert((disk with { Version=1 }).BlockReason!=null, "reject WSL 1");
 Assert(await Compaction.Worker(["--compact","bad-input","x"]) !=0, "reject invalid worker call");
 
 Assert(Compaction.TrimPaths[0] == "/usr/sbin/fstrim", "Ubuntu fstrim absolute path");
+
+var temp = Path.Combine(Path.GetTempPath(), $"WslCompact-Test-{Guid.NewGuid():N}.vhdx");
+File.WriteAllBytes(temp, []);
+try
+{
+    var local = disk with { Disk=temp };
+    Assert(local.BlockReason == null, "accept regular file");
+    using (var fsutil = Process.Start("fsutil", ["sparse", "setflag", temp])) fsutil.WaitForExit();
+    Assert((File.GetAttributes(temp) & FileAttributes.SparseFile) != 0, "test file is sparse");
+    Assert(local.BlockReason?.Contains("--set-sparse false") == true, "reject sparse file");
+    DenyWrite(temp);
+    Assert(await Compaction.WaitForRelease(temp, TimeSpan.Zero, Console.WriteLine), "access denied is not a lock");
+}
+finally { File.Delete(temp); }
 if (args.Contains("--lock-test"))
 {
     string test = Path.GetTempFileName();
@@ -54,8 +71,19 @@ if (args.Contains("--sandbox-vhdx"))
     {
         error = Compaction.CompactOffline(path);
         Assert(error==0, $"CompactVirtualDisk (0x{error:X8})");
+        DenyWrite(path);
+        error = Compaction.CompactOffline(path);
+        Assert(error==5, $"access denied requests elevation (0x{error:X8})");
     }
     finally { File.Delete(path); }
+}
+
+static void DenyWrite(string path)
+{
+    var file = new FileInfo(path);
+    var acl = file.GetAccessControl();
+    acl.AddAccessRule(new(WindowsIdentity.GetCurrent().User!, FileSystemRights.WriteData, AccessControlType.Deny));
+    file.SetAccessControl(acl);
 }
 
 [DllImport("virtdisk.dll", CharSet=CharSet.Unicode, ExactSpelling=true)]

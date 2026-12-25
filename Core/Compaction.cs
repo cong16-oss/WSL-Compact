@@ -44,7 +44,7 @@ internal static class Compaction
         }
         status("Checking disk attachment…");
         // Allow the WSL VM to go idle. Probe the file only until Windows releases it.
-        if (!await WaitForRelease(disk.Disk!, TimeSpan.FromSeconds(120), status))
+        if (!await WaitForRelease(disk.Disk!, ReleaseLimit, status))
         {
             var running = (await Inventory.Read()).Where(x => x.Running).Select(x => x.Name).ToArray();
             throw new IOException(running.Length > 0
@@ -70,6 +70,8 @@ internal static class Compaction
     internal static readonly string[] TrimPaths = ["/usr/sbin/fstrim", "/sbin/fstrim", "/usr/bin/fstrim", "/bin/fstrim"];
     internal static readonly string FindTrim =
         "for p in " + string.Join(" ", TrimPaths) + "; do if [ -x \"$p\" ]; then echo \"$p\"; exit 0; fi; done; echo missing";
+
+    private static readonly TimeSpan ReleaseLimit = TimeSpan.FromSeconds(120);
 
     internal static async Task<bool> WaitForRelease(string path, TimeSpan limit, Action<string> status)
     {
@@ -114,6 +116,8 @@ internal static class Compaction
             return true;
         }
         catch (IOException e) when ((e.HResult & 0xffff) is 32 or 33) { return false; }
+        // Denied access is not a lock. CompactOffline then returns error 5, which triggers the administrator prompt.
+        catch (UnauthorizedAccessException) { return true; }
     }
 
     // The elevated entry point accepts a registered distro ID and a fingerprint, never a path or shell command.
@@ -125,6 +129,9 @@ internal static class Compaction
                 !new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
                 return RecheckFailed;
             var d = await Inventory.Check(id, args[2]);
+            // Without file access, the caller could not see a lock, so wait for its release here as well.
+            if (d.Running || !await WaitForRelease(d.Disk!, ReleaseLimit, _ => { })) return RecheckFailed;
+            d = await Inventory.Check(id, args[2]);
             if (d.Running || !Offline(d.Disk!)) return RecheckFailed;
             return CompactOffline(d.Disk!);
         }

@@ -16,7 +16,9 @@ internal sealed record Distribution(Guid Id, string Name, int Version, string? D
         : Size == null ? "Could not find the registered local VHDX file."
         : (File.GetAttributes(Disk!) & (FileAttributes.ReparsePoint | FileAttributes.ReadOnly |
            FileAttributes.Compressed | FileAttributes.Encrypted)) != 0
-            ? "Read-only, linked, compressed and encrypted files are unsupported." : null;
+            ? "Read-only, linked, compressed and encrypted files are unsupported."
+        : (File.GetAttributes(Disk!) & FileAttributes.SparseFile) != 0
+            ? $"Windows cannot compact sparse disks. To turn sparse mode off, run: wsl --manage {Name} --set-sparse false" : null;
 }
 
 internal static class Inventory

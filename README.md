@@ -20,7 +20,7 @@ The unsigned single-file executable includes .NET and the Windows App SDK. It ex
 - **Trimming** runs `fstrim /` before shutdown. If the tool is missing, the app skips it and reports a warning. If the tool returns an error, the operation stops.
 - **Disk locks** can persist after a distribution stops. The app waits up to 120 seconds for Windows to release the file. If it stays locked, check Docker Desktop and other WSL clients. The app never runs `wsl --shutdown`.
 - **Administrator access** is requested only if Windows denies the initial compaction attempt. Use the same Windows account. Canceling the prompt leaves the distribution stopped.
-- **Compatibility** requires a local WSL 2 VHDX and the Windows [CompactVirtualDisk API](https://learn.microsoft.com/en-us/windows/win32/api/virtdisk/nf-virtdisk-compactvirtualdisk). WSL 1 and read-only, linked, compressed or encrypted disk files are unsupported.
+- **Compatibility** requires a local WSL 2 VHDX and the Windows [CompactVirtualDisk API](https://learn.microsoft.com/en-us/windows/win32/api/virtdisk/nf-virtdisk-compactvirtualdisk). WSL 1 and read-only, linked, compressed or encrypted disk files are unsupported. Windows also rejects sparse disks. Turn sparse mode off with `wsl --manage <name> --set-sparse false` before compacting.
 - The activity log lasts for the current session. Windows and WSL may return errors in your system language.
 
 ## Build and test
