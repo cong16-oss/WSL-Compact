@@ -1,0 +1,14 @@
+bin/
+obj/
+.vs/
+Release/
+*.user
+*.pdb
+
+*.vhdx
+*.vhd
+*.avhdx
+.env
+.env.*
+*.pfx
+*.key
