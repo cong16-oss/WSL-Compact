@@ -27,18 +27,18 @@
   <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" SizeChanged="ViewportChanged">
    <Grid x:Name="Body" Margin="32,16,32,28" RowDefinitions="Auto,Auto,Auto" RowSpacing="22" MaxWidth="1320" MinWidth="780">
     <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
-     <TextBlock Text="디스크 최적화" FontSize="29" FontWeight="SemiBold"/>
+     <TextBlock Text="Optimize disks" FontSize="29" FontWeight="SemiBold"/>
      <Button x:Name="RefreshButton" Grid.Column="1" Click="RefreshClick" VerticalAlignment="Center" Padding="14,8">
       <StackPanel Orientation="Horizontal" Spacing="9">
        <FontIcon Glyph="&#xE72C;" FontSize="15"/>
-       <TextBlock Text="새로 고침"/>
+       <TextBlock Text="Refresh"/>
       </StackPanel>
      </Button>
     </Grid>
     <Grid Grid.Row="1" ColumnDefinitions="0.95*,2*" ColumnSpacing="22">
      <StackPanel Spacing="14" MinWidth="240">
       <StackPanel Orientation="Horizontal" Spacing="9" Padding="2,3,0,0">
-       <TextBlock Text="설치된 배포판" FontSize="16" FontWeight="SemiBold"/>
+       <TextBlock Text="Installed distributions" FontSize="16" FontWeight="SemiBold"/>
        <Border Background="#282E38" CornerRadius="10" Padding="8,1">
         <TextBlock x:Name="CountLabel" FontSize="12" Foreground="#D2DBE6" VerticalAlignment="Center" Text="0"/>
        </Border>
@@ -47,7 +47,7 @@
      </StackPanel>
      <Border Grid.Column="1" Background="#1C2029" CornerRadius="16" BorderBrush="{StaticResource Line}" BorderThickness="1">
       <Grid>
-       <TextBlock x:Name="EmptyText" Text="배포판을 찾는 중입니다…" Margin="32" TextAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Muted}" VerticalAlignment="Center" MinHeight="100"/>
+       <TextBlock x:Name="EmptyText" Text="Looking for distributions…" Margin="32" TextAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Muted}" VerticalAlignment="Center" MinHeight="100"/>
        <Grid x:Name="Detail" RowDefinitions="Auto,Auto,Auto,*,Auto" Visibility="Collapsed">
         <Grid Margin="26,22,26,0" ColumnDefinitions="*,Auto" ColumnSpacing="10">
          <TextBlock x:Name="NameLabel" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -56,7 +56,7 @@
          </Border>
         </Grid>
         <StackPanel Grid.Row="1" Margin="26,24,26,0">
-         <TextBlock Text="가상 디스크 파일 크기" Style="{StaticResource Caption}"/>
+         <TextBlock Text="Virtual disk file size" Style="{StaticResource Caption}"/>
          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,1,0,16">
           <TextBlock x:Name="SizeLabel" FontSize="40" FontWeight="SemiBold"/>
           <TextBlock x:Name="SizeUnit" FontSize="19" Foreground="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="0,0,0,5"/>
@@ -75,14 +75,14 @@
           <StackPanel Spacing="4">
            <StackPanel Orientation="Horizontal" Spacing="8">
             <Ellipse Width="9" Height="9" Fill="{StaticResource Mint}"/>
-            <TextBlock Text="Linux 사용량" Style="{StaticResource Caption}"/>
+            <TextBlock Text="Linux usage" Style="{StaticResource Caption}"/>
            </StackPanel>
            <TextBlock x:Name="UsageLabel" FontSize="18" FontWeight="SemiBold" Margin="17,0,0,0"/>
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="4">
            <StackPanel Orientation="Horizontal" Spacing="8">
             <Ellipse Width="9" Height="9" Fill="{StaticResource Violet}"/>
-            <TextBlock Text="예상 회수량" Style="{StaticResource Caption}"/>
+            <TextBlock Text="Estimated savings" Style="{StaticResource Caption}"/>
            </StackPanel>
            <TextBlock x:Name="GapLabel" FontSize="18" FontWeight="SemiBold" Margin="17,0,0,0"/>
           </StackPanel>
@@ -92,7 +92,7 @@
         <Grid Grid.Row="2" Margin="26,22,26,22" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Background="#141820" Padding="12,5,6,5" CornerRadius="8">
          <FontIcon Glyph="&#xEDA2;" FontSize="16" Foreground="{StaticResource Muted}"/>
          <TextBlock x:Name="PathLabel" Grid.Column="1" TextTrimming="CharacterEllipsis" Style="{StaticResource Caption}" FontFamily="Consolas" IsTextSelectionEnabled="True"/>
-         <Button x:Name="CopyButton" Grid.Column="2" Click="CopyClick" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="디스크 경로 복사" AutomationProperties.Name="디스크 경로 복사" Padding="8">
+         <Button x:Name="CopyButton" Grid.Column="2" Click="CopyClick" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Copy disk path" AutomationProperties.Name="Copy disk path" Padding="8">
           <FontIcon Glyph="&#xE8C8;" FontSize="15"/>
          </Button>
         </Grid>
@@ -100,7 +100,7 @@
          <Button x:Name="InspectButton" Grid.Column="1" Click="InspectClick" Padding="16,10">
           <StackPanel Orientation="Horizontal" Spacing="8">
            <FontIcon Glyph="&#xE9D2;" FontSize="16"/>
-           <TextBlock Text="사용량 분석"/>
+           <TextBlock Text="Analyze"/>
           </StackPanel>
          </Button>
          <Button x:Name="CompactButton" Grid.Column="2" Click="CompactClick" Padding="20,10" Background="{StaticResource Mint}" Foreground="#092920">
@@ -114,7 +114,7 @@
            <Viewbox Width="16" Height="16">
             <Path Stroke="#092920" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeEndLineCap="Round" Data="M1,1 L8,8 M8,2 L8,8 2,8 M19,19 L12,12 M12,18 L12,12 18,12"/>
            </Viewbox>
-           <TextBlock FontWeight="SemiBold" Text="디스크 압축"/>
+           <TextBlock FontWeight="SemiBold" Text="Compact disk"/>
           </StackPanel>
          </Button>
         </Grid>
@@ -133,7 +133,7 @@
     <Button Grid.Column="2" Style="{StaticResource SubtleButtonStyle}" Click="LogClick" Padding="10,6">
      <StackPanel Orientation="Horizontal" Spacing="8">
       <FontIcon Glyph="&#xE81C;" FontSize="15"/>
-      <TextBlock Text="작업 기록" FontSize="13"/>
+      <TextBlock Text="Activity log" FontSize="13"/>
      </StackPanel>
     </Button>
    </Grid>

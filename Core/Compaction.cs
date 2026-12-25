@@ -11,59 +11,59 @@ internal static class Compaction
     public static async Task<(long Before, long After, bool TrimMissing)> Start(Distribution selected, bool trim, Action<string> status)
     {
         var disk = await Inventory.Check(selected.Id, selected.Identity);
-        if (disk.Running != selected.Running) throw new IOException("실행 상태가 변경되었습니다. 다시 확인하세요.");
+        if (disk.Running != selected.Running) throw new IOException("Distribution state changed. Refresh and try again.");
         var before = disk.Size!.Value;
         bool missing = false;
         if (disk.Running || trim)
         {
             if (trim)
             {
-                if (!disk.Running) status($"{disk.Name} 시작 및 빈 블록 정리 준비 중");
+                if (!disk.Running) status($"Starting {disk.Name} to trim free blocks…");
                 var tool = await Inventory.Linux(disk, 60, "/bin/sh", "-c", FindTrim);
                 if (tool == "missing")
                 {
                     missing = true;
-                    status("fstrim을 찾지 못해 빈 블록 정리를 건너뜁니다.");
+                    status("Skipping trim because fstrim is unavailable.");
                 }
                 else
                 {
-                    if (!TrimPaths.Contains(tool)) throw new IOException("fstrim 경로를 확인할 수 없습니다.");
-                    status($"Linux에서 빈 블록 정리 중 ({tool})");
+                    if (!TrimPaths.Contains(tool)) throw new IOException("Could not verify the fstrim path.");
+                    status($"Trimming free blocks ({tool})…");
                     await Inventory.Linux(disk, 600, tool, "/");
-                    status("빈 블록 정리 완료");
+                    status("Trim complete");
                 }
             }
-            status("파일 시스템 동기화 중");
+            status("Syncing the file system…");
             await Inventory.Linux(disk, 120, "sync");
             disk = await Inventory.Check(disk.Id, disk.Identity);
             if (disk.Running)
             {
-                status($"{disk.Name} 종료 중");
+                status($"Stopping {disk.Name}…");
                 await Inventory.Run(60, "--terminate", disk.Name);
             }
         }
-        status("가상 디스크 연결 해제 확인 중");
+        status("Checking disk attachment…");
         // Allow the WSL VM to go idle. Probe the file only until Windows releases it.
         if (!await WaitForRelease(disk.Disk!, TimeSpan.FromSeconds(120), status))
         {
             var running = (await Inventory.Read()).Where(x => x.Running).Select(x => x.Name).ToArray();
             throw new IOException(running.Length > 0
-                ? $"디스크 잠금이 120초 동안 유지됐습니다. 실행 중인 배포판({string.Join(", ", running)})과 WSL 연결 프로그램을 확인하세요."
-                : "모든 배포판이 중지됐지만 디스크 잠금이 120초 동안 유지됐습니다. Docker Desktop과 WSL 연결 프로그램을 확인하고 다시 시도하세요.");
+                ? $"Disk still locked after 120 seconds. Check connected apps and running distributions ({string.Join(", ", running)})."
+                : "Disk still locked after 120 seconds with no distributions running. Check Docker Desktop and other WSL clients, then retry.");
         }
         disk = await Inventory.Check(disk.Id, disk.Identity);
         if (disk.Running || !Offline(disk.Disk!))
-            throw new IOException("배포판이 다시 시작됐거나 디스크가 사용 중입니다. 자동 연결 프로그램을 닫고 다시 시도하세요.");
+            throw new IOException("The distribution restarted or the disk is in use. Close apps that reconnect automatically and retry.");
 
-        status("VHDX 압축 중 · 완료될 때까지 WSL을 시작하지 마세요");
+        status("Compacting VHDX · Keep WSL stopped until this finishes");
         int code = await Task.Run(() => CompactOffline(disk.Disk!));
         if (code is 5 or 1314)
         {
-            status("디스크 접근을 위한 관리자 권한 요청 중");
+            status("Requesting administrator access…");
             code = await Elevated(disk, status);
         }
-        if (code == RecheckFailed) throw new IOException("관리자 계정, 배포판 등록 정보 또는 디스크 잠금 상태를 확인하세요.");
-        if (code != 0) throw new Win32Exception(code, $"압축 실패 (0x{code:X8}) · {new Win32Exception(code).Message}");
+        if (code == RecheckFailed) throw new IOException("Check the administrator account, distribution registration and disk lock.");
+        if (code != 0) throw new Win32Exception(code, $"Compaction failed (0x{code:X8}) · {new Win32Exception(code).Message}");
         return (before, new FileInfo(disk.Disk!).Length, missing);
     }
 
@@ -81,7 +81,7 @@ internal static class Compaction
             if (watch.Elapsed >= limit) return false;
             if (elapsed >= next)
             {
-                status($"Windows에서 디스크 잠금 해제 대기 중 · {elapsed}초 / {(int)limit.TotalSeconds}초");
+                status($"Waiting for Windows to release the disk · {elapsed}s / {(int)limit.TotalSeconds}s");
                 next = elapsed + 10;
             }
             await Task.Delay(1000);
@@ -98,8 +98,8 @@ internal static class Compaction
         start.ArgumentList.Add("--compact");
         start.ArgumentList.Add(disk.Id.ToString("D"));
         start.ArgumentList.Add(disk.Identity);
-        using var worker = await Task.Run(() => Process.Start(start)) ?? throw new IOException("압축 프로세스 실행 실패");
-        status("VHDX 압축 중 · 완료될 때까지 WSL을 시작하지 마세요");
+        using var worker = await Task.Run(() => Process.Start(start)) ?? throw new IOException("Could not start the compaction process.");
+        status("Compacting VHDX · Keep WSL stopped until this finishes");
         await worker.WaitForExitAsync();
         return worker.ExitCode;
     }

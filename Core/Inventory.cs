@@ -11,12 +11,12 @@ internal sealed record Distribution(Guid Id, string Name, int Version, string? D
     public long? Size => Disk != null && File.Exists(Disk) ? new FileInfo(Disk).Length : null;
     public long? Used { get; set; }
     public string Identity => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{Id:D}\0{Name}\0{Disk}")));
-    public string State => Running ? "실행 중" : "중지됨";
-    public string? BlockReason => Version != 2 ? "WSL 2에서만 디스크를 압축할 수 있습니다."
-        : Size == null ? "등록된 로컬 VHDX 파일을 찾을 수 없습니다."
+    public string State => Running ? "Running" : "Stopped";
+    public string? BlockReason => Version != 2 ? "Only WSL 2 disks can be compacted."
+        : Size == null ? "Could not find the registered local VHDX file."
         : (File.GetAttributes(Disk!) & (FileAttributes.ReparsePoint | FileAttributes.ReadOnly |
            FileAttributes.Compressed | FileAttributes.Encrypted)) != 0
-            ? "읽기 전용, 링크, 압축 또는 암호화된 파일은 지원하지 않습니다." : null;
+            ? "Read-only, linked, compressed and encrypted files are unsupported." : null;
 }
 
 internal static class Inventory
@@ -48,7 +48,7 @@ internal static class Inventory
         };
         start.Environment["WSL_UTF8"] = "1";
         foreach (var arg in args) start.ArgumentList.Add(arg);
-        using var p = Process.Start(start) ?? throw new IOException("wsl.exe를 시작하지 못했습니다.");
+        using var p = Process.Start(start) ?? throw new IOException("Could not start wsl.exe.");
         var stdout = p.StandardOutput.ReadToEndAsync();
         var stderr = p.StandardError.ReadToEndAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
@@ -56,12 +56,12 @@ internal static class Inventory
         catch (OperationCanceledException)
         {
             if (!p.HasExited) p.Kill();
-            throw new TimeoutException("WSL 응답 시간이 초과되었습니다. 상태를 확인한 뒤 다시 시도하세요.");
+            throw new TimeoutException("WSL timed out. Check its status and try again.");
         }
         var result = (await stdout).Replace("\0", "").Trim();
         var error = (await stderr).Replace("\0", "").Trim();
         if (p.ExitCode != 0)
-            throw new IOException(error.Length > 0 ? error : result.Length > 0 ? result : $"WSL 오류 ({p.ExitCode})");
+            throw new IOException(error.Length > 0 ? error : result.Length > 0 ? result : $"WSL error ({p.ExitCode})");
         return result;
     }
 
@@ -96,7 +96,7 @@ internal static class Inventory
     public static async Task<Distribution> Check(Guid id, string identity)
     {
         var d = (await Read()).SingleOrDefault(x => x.Id == id && x.Identity == identity)
-            ?? throw new IOException("배포판 정보가 변경되었습니다. 새로 고침 후 다시 시도하세요.");
+            ?? throw new IOException("Distribution details changed. Refresh and try again.");
         if (d.BlockReason is string reason) throw new IOException(reason);
         return d;
     }
@@ -110,7 +110,7 @@ internal static class Inventory
                 long.TryParse(fields[^4], NumberStyles.None, CultureInfo.InvariantCulture, out var kib))
                 return checked(kib * 1024);
         }
-        throw new IOException("Linux 루트 파일 시스템 사용량을 읽을 수 없습니다.");
+        throw new IOException("Could not read Linux root file system usage.");
     }
 
     public static Task<string> Linux(Distribution d, int timeout, params string[] command) =>

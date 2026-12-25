@@ -37,7 +37,7 @@ public sealed partial class MainWindow : Window
         AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width-w)/2, area.Y + (area.Height-h)/2, w,h));
         AppWindow.Closing += (_, e) =>
         {
-            if (working) { e.Cancel = true; Status("압축 작업이 완료된 후 창을 닫을 수 있습니다."); }
+            if (working) { e.Cancel = true; Status("You can close the window once compaction finishes."); }
         };
         Root.Loaded += async (_, _) => await Refresh();
     }
@@ -82,28 +82,28 @@ public sealed partial class MainWindow : Window
         if (busy) return;
         if (!preserveNotice) Notice.IsOpen = false;
         SetBusy(true);
-        Status("WSL 배포판 검색 중");
+        Status("Looking for WSL distributions…");
         try
         {
             disks = await Inventory.Read();
             current = disks.FirstOrDefault(d => d.Id == current?.Id) ?? disks.FirstOrDefault();
-            EmptyText.Text = "등록된 WSL 배포판이 없습니다.";
+            EmptyText.Text = "No WSL distributions found.";
             Render();
             if (current is { Running:true, BlockReason:null } d)
             {
                 try { d.Used = await Inventory.Usage(d); }
-                catch (Exception e) { Status($"사용량 분석 실패 · {e.Message}"); }
+                catch (Exception e) { Status($"Could not read disk usage · {e.Message}"); }
                 RenderDetails();
             }
-            Status($"배포판 {disks.Count}개  ·  실행 중 {disks.Count(d => d.Running)}개  ·  {DateTime.Now:HH:mm:ss} 업데이트");
+            Status($"Distributions: {disks.Count}  ·  Running: {disks.Count(d => d.Running)}  ·  Updated {DateTime.Now:HH:mm:ss}");
         }
         catch (Exception e)
         {
             disks = [];
             current = null;
-            EmptyText.Text = "배포판을 불러오지 못했습니다.\nWSL 상태를 확인한 뒤 새로 고침을 누르세요.";
+            EmptyText.Text = "Could not load distributions.\nCheck WSL and select Refresh.";
             Render();
-            Report("검색 실패", e.Message, InfoBarSeverity.Error);
+            Report("Scan failed", e.Message, InfoBarSeverity.Error);
         }
         finally { SetBusy(false); }
     }
@@ -176,9 +176,9 @@ public sealed partial class MainWindow : Window
         GapColumn.Width = new(1-ratio,GridUnitType.Star);
         UsageLabel.Text = Inventory.Format(d.Used);
         GapLabel.Text = measured ? Inventory.Format(Math.Max(0,size!.Value - d.Used!.Value)) : "—";
-        EstimateNote.Text = d.BlockReason ?? (measured ? "파일 크기와 Linux 사용량의 차이입니다. 실제 회수량은 다를 수 있습니다."
-            : d.Running ? "사용량 분석을 누르면 Linux 사용량을 확인할 수 있습니다." : "사용량을 분석하려면 이 배포판을 시작해야 합니다.");
-        PathLabel.Text = d.Disk ?? "사용 가능한 디스크 경로 없음";
+        EstimateNote.Text = d.BlockReason ?? (measured ? "Estimated from the file size minus Linux usage. Actual savings may vary."
+            : d.Running ? "Select Analyze to check Linux disk usage." : "Start this distribution to analyze disk usage.");
+        PathLabel.Text = d.Disk ?? "No disk path available";
         ToolTipService.SetToolTip(PathLabel, PathLabel.Text);
         CopyButton.IsEnabled = d.Disk != null;
     }
@@ -192,7 +192,7 @@ public sealed partial class MainWindow : Window
             var dialog = new ContentDialog
             {
                 XamlRoot=Root.XamlRoot, RequestedTheme=ElementTheme.Dark, Title=title, Content=content,
-                PrimaryButtonText=primary, CloseButtonText=primary.Length == 0 ? "닫기" : "취소",
+                PrimaryButtonText=primary, CloseButtonText=primary.Length == 0 ? "Close" : "Cancel",
                 DefaultButton=ContentDialogButton.Close
             };
             return await dialog.ShowAsync() == ContentDialogResult.Primary;
@@ -203,21 +203,21 @@ public sealed partial class MainWindow : Window
     private async Task Analyze(Distribution disk)
     {
         SetBusy(true);
-        Status($"{disk.Name} 사용량 분석 중");
+        Status($"Analyzing {disk.Name}…");
         try
         {
             var d = await Inventory.Check(disk.Id,disk.Identity);
-            if (!d.Running && !await Dialog("배포판 시작", $"{d.Name}을 시작하고 Linux 사용량을 읽습니다. 분석 후에도 배포판은 실행 상태로 남을 수 있습니다.", "시작 및 분석"))
-            { Status("분석 취소됨"); return; }
+            if (!d.Running && !await Dialog("Start distribution?", $"Start {d.Name} to check Linux disk usage? It may keep running after the analysis.", "Start and analyze"))
+            { Status("Analysis canceled"); return; }
             d.Used = await Inventory.Usage(d);
             var updated = await Inventory.Check(d.Id,d.Identity);
             updated.Used = d.Used;
             disks[disks.IndexOf(disk)] = current = updated;
             Render();
             Notice.IsOpen = false;
-            Status($"{d.Name} 분석 완료");
+            Status($"Analysis complete · {d.Name}");
         }
-        catch (Exception e) { Report("분석 실패",e.Message,InfoBarSeverity.Error); }
+        catch (Exception e) { Report("Analysis failed",e.Message,InfoBarSeverity.Error); }
         finally { SetBusy(false); }
     }
 
@@ -228,13 +228,13 @@ public sealed partial class MainWindow : Window
         var content = new StackPanel { Spacing=14 };
         content.Children.Add(new TextBlock { Text=$"{d.Name}  ·  {Inventory.Format(d.Size)}", FontSize=17,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold });
         content.Children.Add(new TextBlock { Text=d.Disk, TextWrapping=TextWrapping.Wrap, FontSize=12, FontFamily=new FontFamily("Consolas") });
-        var trim = new CheckBox { Content=d.Running ? "종료 전에 빈 블록 정리 (fstrim)" : "배포판을 시작해 빈 블록 정리 후 종료 (fstrim)", IsChecked=d.Running };
+        var trim = new CheckBox { Content=d.Running ? "Trim free blocks before stopping (fstrim)" : "Start, trim free blocks, then stop (fstrim)", IsChecked=d.Running };
         content.Children.Add(trim);
-        content.Children.Add(new TextBlock { Text="fstrim이 없으면 빈 블록 정리를 건너뛰고 압축합니다.", FontSize=12, TextWrapping=TextWrapping.Wrap });
-        string warning = d.Running ? "이 배포판의 모든 프로세스를 종료합니다. 작업을 저장하세요. 관리자 권한을 거부해도 배포판은 종료된 상태로 남습니다.\n\n"
-            : "기본값은 중지 상태에서 바로 압축합니다. 위 옵션을 선택하면 배포판을 잠시 시작한 뒤 모든 프로세스를 종료합니다.\n\n";
-        content.Children.Add(new TextBlock { Text=warning + "중요한 데이터는 미리 백업하세요. 디스크 접근에 필요하면 관리자 권한을 요청합니다. 완료 전에는 이 배포판을 시작하거나 PC를 끄지 마세요.", TextWrapping=TextWrapping.Wrap });
-        if (!await Dialog("디스크를 압축할까요?",content,d.Running ? "종료 후 압축" : "압축 시작")) return;
+        content.Children.Add(new TextBlock { Text="If fstrim is unavailable, compaction will proceed without trimming.", FontSize=12, TextWrapping=TextWrapping.Wrap });
+        string warning = d.Running ? "Save your work. All processes in this distribution will stop. It will stay stopped even if you decline the administrator prompt.\n\n"
+            : "By default, this distribution stays stopped. Enabling trim starts it briefly and then stops all its processes.\n\n";
+        content.Children.Add(new TextBlock { Text=warning + "Back up important data first. Windows may ask for administrator access. Keep your PC on and leave this distribution stopped until compaction finishes.", TextWrapping=TextWrapping.Wrap });
+        if (!await Dialog("Compact this disk?",content,d.Running ? "Stop and compact" : "Compact disk")) return;
         working = true;
         SetBusy(true);
         Notice.IsOpen = false;
@@ -243,14 +243,14 @@ public sealed partial class MainWindow : Window
         try
         {
             var (before, after, missing) = await Compaction.Start(d,trim.IsChecked == true,Status);
-            result = $"{d.Name} 압축 완료";
-            message = $"{Inventory.Format(before)} → {Inventory.Format(after)}  ·  {Inventory.Format(Math.Max(0,before-after))} 회수";
-            if (missing) message += " · fstrim이 없어 빈 블록 정리를 건너뛰었습니다.";
+            result = $"Compaction complete · {d.Name}";
+            message = $"{Inventory.Format(before)} → {Inventory.Format(after)}  ·  {Inventory.Format(Math.Max(0,before-after))} reclaimed";
+            if (missing) message += " · Skipped trimming because fstrim was unavailable.";
             level = missing ? InfoBarSeverity.Warning : InfoBarSeverity.Success;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
-        { result="압축 취소됨"; message="관리자 권한 요청이 취소되었습니다."; level=InfoBarSeverity.Warning; }
-        catch (Exception e) { result="압축 실패"; message=e.Message; level=InfoBarSeverity.Error; }
+        { result="Compaction canceled"; message="The administrator prompt was canceled."; level=InfoBarSeverity.Warning; }
+        catch (Exception e) { result="Compaction failed"; message=e.Message; level=InfoBarSeverity.Error; }
         finally { working=false; SetBusy(false); }
         await Refresh(true);
         Report(result,message,level);
@@ -271,7 +271,7 @@ public sealed partial class MainWindow : Window
             data.SetText(current.Disk);
             Clipboard.SetContent(data);
             Clipboard.Flush();
-            Status("디스크 경로를 복사했습니다.");
+            Status("Disk path copied");
         }
         catch (Exception e) { Status(e.Message); }
     }
@@ -279,6 +279,6 @@ public sealed partial class MainWindow : Window
     private async void LogClick(object sender,RoutedEventArgs args)
     {
         var text = new TextBlock { Text=string.Join("\n\n", log), TextWrapping=TextWrapping.Wrap, IsTextSelectionEnabled=true, FontSize=13 };
-        await Dialog("작업 기록",new ScrollViewer { Content=text, MaxHeight=350, MinWidth=350 });
+        await Dialog("Activity log",new ScrollViewer { Content=text, MaxHeight=350, MinWidth=350 });
     }
 }
