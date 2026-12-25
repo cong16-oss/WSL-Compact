@@ -43,6 +43,14 @@ internal static class Inventory
 
     public static async Task<string> Run(int seconds, params string[] args)
     {
+        var (code, result, error) = await Execute(TimeSpan.FromSeconds(seconds), args);
+        if (code != 0)
+            throw new IOException(error.Length > 0 ? error : result.Length > 0 ? result : $"WSL error ({code})");
+        return result;
+    }
+
+    public static async Task<(int Code, string Output, string Error)> Execute(TimeSpan limit, params string[] args)
+    {
         var start = new ProcessStartInfo(Wsl)
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
@@ -53,7 +61,7 @@ internal static class Inventory
         using var p = Process.Start(start) ?? throw new IOException("Could not start wsl.exe.");
         var stdout = p.StandardOutput.ReadToEndAsync();
         var stderr = p.StandardError.ReadToEndAsync();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
+        using var timeout = new CancellationTokenSource(limit);
         try { await p.WaitForExitAsync(timeout.Token); }
         catch (OperationCanceledException)
         {
@@ -62,10 +70,19 @@ internal static class Inventory
         }
         var result = (await stdout).Replace("\0", "").Trim();
         var error = (await stderr).Replace("\0", "").Trim();
-        if (p.ExitCode != 0)
-            throw new IOException(error.Length > 0 ? error : result.Length > 0 ? result : $"WSL error ({p.ExitCode})");
-        return result;
+        return (p.ExitCode, result, error);
     }
+
+    // Option names are not translated, so the help text shows whether this WSL version can compact disks itself.
+    // Help returns a failure code even when it works.
+    public static async Task<bool> HasCompact()
+    {
+        try { return ListsCompact((await Execute(TimeSpan.FromSeconds(20), "--help")).Output); }
+        catch (TimeoutException) { return false; }
+    }
+
+    public static bool ListsCompact(string help) =>
+        help.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Contains("--compact");
 
     private static async Task<HashSet<string>> Names(bool running)
     {

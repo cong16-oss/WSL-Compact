@@ -18,6 +18,7 @@ public sealed partial class MainWindow : Window
     private bool busy;
     private bool working;
     private bool dialogOpen;
+    private bool builtIn;
     private static Color RGB(byte r, byte g, byte b) => Color.FromArgb(255, r, g, b);
     private static SolidColorBrush Brush(byte r, byte g, byte b) => new(RGB(r,g,b));
 
@@ -64,6 +65,9 @@ public sealed partial class MainWindow : Window
         Notice.Message = message;
         Notice.Severity = level;
         Notice.IsOpen = true;
+        // The notice sits below the details and can be outside the visible area.
+        Notice.UpdateLayout();
+        Notice.StartBringIntoView();
         Status(title + " · " + message);
     }
 
@@ -86,6 +90,7 @@ public sealed partial class MainWindow : Window
         try
         {
             disks = await Inventory.Read();
+            builtIn = disks.Count > 0 && await Inventory.HasCompact();
             current = disks.FirstOrDefault(d => d.Id == current?.Id) ?? disks.FirstOrDefault();
             EmptyText.Text = "No WSL distributions found.";
             Render();
@@ -229,10 +234,10 @@ public sealed partial class MainWindow : Window
         content.Children.Add(new TextBlock { Text=$"{d.Name}  ·  {Inventory.Format(d.Size)}", FontSize=17,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold });
         content.Children.Add(new TextBlock { Text=d.Disk, TextWrapping=TextWrapping.Wrap, FontSize=12, FontFamily=new FontFamily("Consolas") });
         var trim = new CheckBox { Content=d.Running ? "Trim free blocks before stopping (fstrim)" : "Start, trim free blocks, then stop (fstrim)", IsChecked=true };
-        content.Children.Add(trim);
-        content.Children.Add(new TextBlock { Text="Some space freed inside Linux can be reclaimed only after a trim. If fstrim is unavailable, compaction will proceed without trimming.", FontSize=12, TextWrapping=TextWrapping.Wrap });
+        if (!builtIn) content.Children.Add(trim);
+        content.Children.Add(new TextBlock { Text=builtIn ? "Your WSL version trims free blocks and compacts the disk itself." : "Some space freed inside Linux can be reclaimed only after a trim. If fstrim is unavailable, compaction will proceed without trimming.", FontSize=12, TextWrapping=TextWrapping.Wrap });
         string warning = d.Running ? "Save your work. All processes in this distribution will stop. It will stay stopped even if you decline the administrator prompt.\n\n"
-            : "Trimming starts this distribution briefly and then stops all its processes. Clear the option above to keep it stopped.\n\n";
+            : builtIn ? "" : "Trimming starts this distribution briefly and then stops all its processes. Clear the option above to keep it stopped.\n\n";
         content.Children.Add(new TextBlock { Text=warning + "Back up important data first. Windows may ask for administrator access. Keep your PC on and leave this distribution stopped until compaction finishes.", TextWrapping=TextWrapping.Wrap });
         if (!await Dialog("Compact this disk?",content,d.Running ? "Stop and compact" : "Compact disk")) return;
         working = true;
@@ -242,11 +247,11 @@ public sealed partial class MainWindow : Window
         InfoBarSeverity level;
         try
         {
-            var (before, after, missing) = await Compaction.Start(d,trim.IsChecked == true,Status);
+            var (before, after, note) = await Compaction.Start(d,builtIn,trim.IsChecked == true,Status);
             result = $"Compaction complete · {d.Name}";
             message = $"{Inventory.Format(before)} → {Inventory.Format(after)}  ·  {Inventory.Format(Math.Max(0,before-after))} reclaimed";
-            if (missing) message += " · Skipped trimming because fstrim was unavailable.";
-            level = missing ? InfoBarSeverity.Warning : InfoBarSeverity.Success;
+            if (note != null) message += " · " + note;
+            level = note != null ? InfoBarSeverity.Warning : InfoBarSeverity.Success;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
         { result="Compaction canceled"; message="The administrator prompt was canceled."; level=InfoBarSeverity.Warning; }

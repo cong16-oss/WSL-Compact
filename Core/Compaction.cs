@@ -8,13 +8,22 @@ namespace WslCompact;
 
 internal static class Compaction
 {
-    public static async Task<(long Before, long After, bool TrimMissing)> Start(Distribution selected, bool trim, Action<string> status)
+    public static async Task<(long Before, long After, string? Warning)> Start(
+        Distribution selected, bool builtIn, bool trim, Action<string> status)
     {
         var disk = await Inventory.Check(selected.Id, selected.Identity);
         if (disk.Running != selected.Running) throw new IOException("Distribution state changed. Refresh and try again.");
         var before = disk.Size!.Value;
-        bool missing = false;
-        if (disk.Running || trim)
+        string? warning = null;
+        if (builtIn)
+        {
+            if (await BuiltIn(disk, status)) return (before, new FileInfo(disk.Disk!).Length, null);
+            // The direct method below must not start or stop anything that the user did not agree to.
+            disk = await Inventory.Check(disk.Id, disk.Identity);
+            if (disk.Running) throw new IOException(Restarted);
+            warning = "WSL could not trim free blocks, so more space may be reclaimable. Check the activity log and try again.";
+        }
+        else if (disk.Running || trim)
         {
             bool wasStopped = !disk.Running;
             try
@@ -25,7 +34,7 @@ internal static class Compaction
                     var tool = await Inventory.Linux(disk, 60, "/bin/sh", "-c", FindTrim);
                     if (tool == "missing")
                     {
-                        missing = true;
+                        warning = "Skipped trimming because fstrim was unavailable.";
                         status("Skipping trim because fstrim is unavailable.");
                     }
                     else
@@ -65,7 +74,7 @@ internal static class Compaction
         }
         disk = await Inventory.Check(disk.Id, disk.Identity);
         if (disk.Running || !Offline(disk.Disk!))
-            throw new IOException("The distribution restarted or the disk is in use. Close apps that reconnect automatically and retry.");
+            throw new IOException(Restarted);
 
         status("Compacting VHDX · Keep WSL stopped until this finishes");
         int code = await Task.Run(() => CompactOffline(disk.Disk!));
@@ -76,7 +85,29 @@ internal static class Compaction
         }
         if (code == RecheckFailed) throw new IOException("Check the administrator account, distribution registration and disk lock.");
         if (code != 0) throw new Win32Exception(code, $"Compaction failed (0x{code:X8}) · {new Win32Exception(code).Message}");
-        return (before, new FileInfo(disk.Disk!).Length, missing);
+        return (before, new FileInfo(disk.Disk!).Length, warning);
+    }
+
+    private const string Restarted = "The distribution restarted or the disk is in use. Close apps that reconnect automatically and retry.";
+
+    // Newer WSL versions trim and compact a disk themselves, without starting the distribution.
+    private static async Task<bool> BuiltIn(Distribution disk, Action<string> status)
+    {
+        if (disk.Running)
+        {
+            status("Syncing the file system…");
+            await Inventory.Linux(disk, 120, "sync");
+            disk = await Inventory.Check(disk.Id, disk.Identity);
+            status($"Stopping {disk.Name}…");
+            await Inventory.Run(60, "--terminate", disk.Name);
+        }
+        status("Compacting with WSL · Keep this distribution stopped until this finishes");
+        // A large disk can take long, and stopping wsl.exe would not stop the WSL service.
+        var (code, output, error) = await Inventory.Execute(Timeout.InfiniteTimeSpan, "--manage", disk.Name, "--compact");
+        if (code == 0) return true;
+        status($"WSL could not compact the disk · {(error.Length > 0 ? error : output).ReplaceLineEndings(" ")}");
+        status("Trying without WSL…");
+        return false;
     }
 
     internal static readonly string[] TrimPaths = ["/usr/sbin/fstrim", "/sbin/fstrim", "/usr/bin/fstrim", "/bin/fstrim"];

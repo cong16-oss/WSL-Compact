@@ -17,6 +17,8 @@ Assert(Inventory.DiskPath(@"\\?\C:\WSL",null) == @"C:\WSL\ext4.vhdx", "default V
 Assert(Inventory.DiskPath(@"D:\Linux","root disk.vhdx") == @"D:\Linux\root disk.vhdx", "custom VHDX");
 Assert(Inventory.DiskPath(@"D:\Linux",@"..\other.vhdx") == null, "reject traversal");
 Assert(Inventory.DiskPath(@"\\host\folder","test.vhdx") == null, "reject network path");
+Assert(Inventory.ListsCompact("--manage <Distro> <Options...>\r\n        --compact\r\n            WSL 2 배포의 VHDX 파일을 압축합니다."), "detect built-in compaction");
+Assert(!Inventory.ListsCompact("--manage <Distro> <Options...>\n  --set-sparse, -s <true|false>\n  --compacted"), "older WSL without compaction");
 var disk = new Distribution(Guid.NewGuid(),"Demo",2,@"C:\example.vhdx",true);
 Assert((disk with { Disk=@"C:\changed.vhdx" }).Identity != disk.Identity, "path revalidation");
 Assert((disk with { Running=false }).Identity == disk.Identity, "stable while stopping");
