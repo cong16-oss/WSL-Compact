@@ -2,9 +2,14 @@
 
 A WinUI 3 desktop app that reclaims space from WSL 2 virtual disks on Windows. It detects distributions registered to your Windows account and lets you compact one disk at a time.
 
-[Download WslCompact.exe for Windows x64](https://github.com/cong16-oss/WSL-Compact/releases/latest/download/WslCompact.exe) · [Release notes](https://github.com/cong16-oss/WSL-Compact/releases)
+## Download
 
-The unsigned single-file executable includes .NET and the Windows App SDK. It extracts runtime files on first launch.
+Both versions run on Windows x64 and include .NET and the Windows App SDK. They are unsigned, so Windows SmartScreen may show a warning.
+
+- **[Installer](https://github.com/cong16-oss/WSL-Compact/releases/latest/download/WslCompactSetup.exe)** adds the app to Program Files and the Start menu. It asks for administrator access. Remove the app from Windows Settings at any time. Your WSL distributions stay untouched.
+- **[Portable](https://github.com/cong16-oss/WSL-Compact/releases/latest/download/WslCompact.exe)** is a single file that needs no installation. It extracts runtime files to your temporary folder on first launch.
+
+See the [release notes](https://github.com/cong16-oss/WSL-Compact/releases) for changes. Close the app before you upgrade or remove it.
 
 ## Compact a disk
 
@@ -34,3 +39,10 @@ dotnet run --project .\Tests\Tests.csproj -- --sandbox-vhdx --lock-test
 ```
 
 The optional integration tests hold a temporary file lock for 65 seconds and compact a newly created, empty VHDX. They leave registered WSL distributions untouched.
+
+To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run these commands. The result is `Release\WslCompactSetup.exe`.
+
+```powershell
+dotnet publish .\WslCompact.csproj -c Release -p:PublishSingleFile=false -o .\Release\app
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" .\Installer\WslCompact.iss
+```

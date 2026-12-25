@@ -5,6 +5,7 @@ namespace WslCompact;
 public partial class App : Application
 {
     private Window? window;
+    private Mutex? running;
     public App() => InitializeComponent();
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
@@ -14,6 +15,9 @@ public partial class App : Application
             Environment.Exit(Task.Run(() => Compaction.Worker(command)).GetAwaiter().GetResult());
             return;
         }
+        // Setup checks this name so that it never replaces or removes the app while a disk is being compacted.
+        try { running = new Mutex(false, "WslCompact.Running"); }
+        catch (UnauthorizedAccessException) { } // Another instance with higher privileges already holds it.
         window = new MainWindow();
         window.Activate();
     }
